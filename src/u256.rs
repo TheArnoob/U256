@@ -1,4 +1,4 @@
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct U256 {
     left: u128,
     right: u128,
@@ -108,6 +108,28 @@ impl U256 {
             }
         }
         result
+    }
+
+    pub fn checked_sub(&self, rhs: &Self) -> Option<U256> {
+        let sub_left = self.left.overflowing_sub(rhs.left);
+        let sub_right = self.right.overflowing_sub(rhs.right);
+        if sub_left.1 {
+            return None;
+        } else if sub_right.1 {
+            let sub_carry = sub_left.0.overflowing_sub(1);
+            if sub_carry.1 {
+                return None;
+            }
+            return Some(U256 {
+                left: sub_carry.0,
+                right: sub_right.0,
+            });
+        } else {
+            return Some(U256 {
+                left: sub_left.0,
+                right: sub_right.0,
+            });
+        }
     }
 }
 
@@ -367,5 +389,71 @@ ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
             U256::from_hex("d9a10d5ac1a5e2634a7681d311b9cd446f917b95af84ab99d556cd064afa38bb")
                 .unwrap()
         );
+    }
+
+    #[test]
+    fn corner_sub_u256() {
+        assert_eq!(
+            U256::checked_sub(&U256::MAX, &U256::MAX).unwrap(),
+            U256::ZERO
+        );
+        assert_eq!(
+            U256::checked_sub(&U256::MIN, &U256::MIN).unwrap(),
+            U256::ZERO
+        );
+        assert_eq!(
+            U256::checked_sub(&U256::MAX, &U256::ZERO).unwrap(),
+            U256::MAX
+        );
+        assert_eq!(
+            U256::checked_sub(
+                &U256 {
+                    left: u128::MAX,
+                    right: 0
+                },
+                &U256 {
+                    left: 0,
+                    right: u128::MAX
+                }
+            )
+            .unwrap(),
+            U256 {
+                left: u128::MAX - 1,
+                right: 1
+            }
+        )
+    }
+
+    #[test]
+    fn sub_u256() {
+        assert_eq!(
+            U256::checked_sub(
+                &U256::from_hex("1b5759d94094368cfd443019e7ca5ec4074300e544e5ea993a979f5da627261e")
+                    .unwrap(),
+                &U256::from_hex("94ac89113da81bed1e29cac65f874895afad3c94f5832006f01f159f3fcfbb40")
+                    .unwrap()
+            ),
+            None
+        );
+
+        assert_eq!(
+            U256::checked_sub(
+                &U256::from_hex("1b5759d94094368cfd443019e7ca5ec4074300e544e5ea993a979f5da627261e")
+                    .unwrap(),
+                &U256::from_hex("94ac89113da81bed1e29cac65f874895afad3c94f5832006f01f159f3fcfbb40")
+                    .unwrap()
+            ),
+            None
+        );
+
+        assert_eq!(
+            U256::checked_sub(
+                &U256::from_hex("dc1d5e489dbdf8a86d7fc04e9b29a491fca1cb21b5be6ecba0fdb1ed173b6b43")
+                    .unwrap(),
+                &U256::from_hex("9a467f30906dc1b6504683e67a63e117e621b7f941ec3662a0394071a9b9df2d")
+                    .unwrap()
+            ),
+            U256::from_hex("41d6df180d5036f21d393c6820c5c37a1680132873d2386900c4717b6d818c16")
+        )
     }
 }
