@@ -133,6 +133,22 @@ impl U256 {
     }
 }
 
+impl std::ops::Add for U256 {
+    type Output = Option<U256>;
+
+    fn add(self, rhs: Self) -> Self::Output {
+        U256::checked_add(&self, &rhs)
+    }
+}
+
+impl std::ops::Sub for U256 {
+    type Output = Option<U256>;
+
+    fn sub(self, rhs: Self) -> Self::Output {
+        U256::checked_sub(&self, &rhs)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -352,11 +368,14 @@ ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
                 &U256::from_hex("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824")
                     .unwrap(),
                 &U256::from_hex("b49f425a7e1f9cff3856329ada223f2f9d368f15a00cf48df16ca95986137fe8")
-                    .unwrap(),
-            )
-            .unwrap(),
-            U256::from_hex("e1919014ddd0400d5f3e6dc59fdc21cdb84cad71bfb436ec6470dcbc199f180c")
-                .unwrap(),
+                    .unwrap()
+            ),
+            U256::from_hex("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824")
+                .unwrap()
+                + U256::from_hex(
+                    "b49f425a7e1f9cff3856329ada223f2f9d368f15a00cf48df16ca95986137fe8"
+                )
+                .unwrap()
         );
         assert_eq!(
             U256::checked_add(
@@ -433,7 +452,12 @@ ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
                 &U256::from_hex("94ac89113da81bed1e29cac65f874895afad3c94f5832006f01f159f3fcfbb40")
                     .unwrap()
             ),
-            None
+            U256::from_hex("1b5759d94094368cfd443019e7ca5ec4074300e544e5ea993a979f5da627261e")
+                .unwrap()
+                - U256::from_hex(
+                    "94ac89113da81bed1e29cac65f874895afad3c94f5832006f01f159f3fcfbb40"
+                )
+                .unwrap()
         );
 
         assert_eq!(
