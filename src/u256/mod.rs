@@ -1,21 +1,23 @@
-mod traits;
+use std::cmp::Ordering;
 
+mod traits;
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
-pub struct u256 {
+pub struct U256 {
     left: u128,
     right: u128,
 }
-
-impl u256 {
-    pub const MAX: u256 = u256 {
+impl U256 {
+    /// The largest value that can be represented by this integer type
+    pub const MAX: U256 = U256 {
         left: u128::MAX,
         right: u128::MAX,
     };
-    pub const ZERO: u256 = u256 { left: 0, right: 0 };
 
-    pub const MIN: u256 = u256 { left: 0, right: 0 };
+    pub const ZERO: U256 = U256 { left: 0, right: 0 };
+    ///The smallest value that can be represented by this integer type
+    pub const MIN: U256 = U256 { left: 0, right: 0 };
 
-    pub fn checked_add(lhs: &Self, rhs: &Self) -> Option<u256> {
+    pub fn checked_add(lhs: &Self, rhs: &Self) -> Option<U256> {
         let added_right = lhs.right.overflowing_add(rhs.right);
         let added_left = lhs.left.overflowing_add(rhs.left);
         if added_left.1 {
@@ -25,12 +27,12 @@ impl u256 {
             if added_carry.1 {
                 return None;
             }
-            Some(u256 {
+            Some(U256 {
                 left: added_carry.0,
                 right: added_right.0,
             })
         } else {
-            Some(u256 {
+            Some(U256 {
                 left: added_left.0,
                 right: added_right.0,
             })
@@ -38,7 +40,7 @@ impl u256 {
     }
 
     pub fn from_hex(h: &str) -> Option<Self> {
-        let mut u256 = u256 { left: 0, right: 0 };
+        let mut u256 = U256 { left: 0, right: 0 };
         if h.len() > 64 {
             return None;
         } else if h.is_empty() {
@@ -53,14 +55,14 @@ impl u256 {
             }
         }
         if h.len() <= 32 {
-            u256 = u256 {
+            u256 = U256 {
                 left: 0,
-                right: u256::u128_from_hex(h),
+                right: U256::u128_from_hex(h),
             }
         } else {
-            let left = u256::u128_from_hex(&h[..h.len() - 32]);
-            let right = u256::u128_from_hex(&h[h.len() - 32..]);
-            u256 = u256 { right, left }
+            let left = U256::u128_from_hex(&h[..h.len() - 32]);
+            let right = U256::u128_from_hex(&h[h.len() - 32..]);
+            u256 = U256 { right, left }
         };
         Some(u256)
     }
@@ -112,7 +114,7 @@ impl u256 {
         result
     }
 
-    pub fn checked_sub(&self, rhs: &Self) -> Option<u256> {
+    pub fn checked_sub(&self, rhs: &Self) -> Option<U256> {
         let sub_left = self.left.overflowing_sub(rhs.left);
         let sub_right = self.right.overflowing_sub(rhs.right);
         if sub_left.1 {
@@ -122,108 +124,131 @@ impl u256 {
             if sub_carry.1 {
                 return None;
             }
-            return Some(u256 {
+            return Some(U256 {
                 left: sub_carry.0,
                 right: sub_right.0,
             });
         } else {
-            return Some(u256 {
+            return Some(U256 {
                 left: sub_left.0,
                 right: sub_right.0,
             });
         }
     }
-}
 
-impl<T: traits::IntoU256> std::ops::Add<T> for u256 {
-    type Output = Option<u256>;
+    fn is_larger(self, other: U256) -> bool {
+        if self.left > other.left {
+            true
+        } else if self.right > other.right && self.left == other.left {
+            true
+        } else {
+            false
+        }
+    }
+}
+impl<T: traits::IntoU256> std::ops::Add<T> for U256 {
+    type Output = Option<U256>;
 
     fn add(self, rhs: T) -> Self::Output {
-        u256::checked_add(&self, &rhs.into_u256())
+        U256::checked_add(&self, &rhs.into_u256())
     }
 }
-
-impl<T: traits::IntoU256> std::ops::Sub<T> for u256 {
-    type Output = Option<u256>;
+impl<T: traits::IntoU256> std::ops::Sub<T> for U256 {
+    type Output = Option<U256>;
 
     fn sub(self, rhs: T) -> Self::Output {
-        u256::checked_sub(&self, &rhs.into_u256())
+        U256::checked_sub(&self, &rhs.into_u256())
+    }
+}
+impl Ord for U256 {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        if self.is_larger(*other) {
+            return Ordering::Greater;
+        } else if self == other {
+            return Ordering::Equal;
+        } else {
+            return Ordering::Less;
+        }
     }
 }
 
+impl PartialOrd for U256 {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
-
     #[test]
     fn u256() {
         assert_eq!(
-            u256::from_hex("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF")
+            U256::from_hex("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF")
                 .unwrap(),
-            u256::MAX
+            U256::MAX
         );
-        assert_eq!(u256::from_hex("0").unwrap(), u256::MIN);
-        assert_eq!(u256::from_hex("0").unwrap(), u256::ZERO);
+        assert_eq!(U256::from_hex("0").unwrap(), U256::ZERO);
+        assert_eq!(U256::from_hex("0").unwrap(), U256::ZERO);
         assert_eq!(
-            u256::from_hex("abcdef1234567890").unwrap(),
-            u256 {
+            U256::from_hex("abcdef1234567890").unwrap(),
+            U256 {
                 left: 0,
                 right: 0xabcdef1234567890,
             }
         );
         assert_eq!(
-            u256::from_hex("ABCDEF1234567890").unwrap(),
-            u256 {
+            U256::from_hex("ABCDEF1234567890").unwrap(),
+            U256 {
                 left: 0,
                 right: 0xabcdef1234567890,
             }
         );
 
         assert_eq!(
-            u256::from_hex("3a5d3e4f5bc35ad37f3d5e3af5d3e4c5").unwrap(),
-            u256 {
+            U256::from_hex("3a5d3e4f5bc35ad37f3d5e3af5d3e4c5").unwrap(),
+            U256 {
                 left: 0,
                 right: 0x3a5d3e4f5bc35ad37f3d5e3af5d3e4c5,
             }
         );
         assert_eq!(
-            u256::from_hex("73985709834759730975978974098794").unwrap(),
-            u256 {
+            U256::from_hex("73985709834759730975978974098794").unwrap(),
+            U256 {
                 left: 0,
                 right: 0x73985709834759730975978974098794,
             }
         );
         assert_eq!(
-            u256::from_hex("deadbeef").unwrap(),
-            u256 {
+            U256::from_hex("deadbeef").unwrap(),
+            U256 {
                 left: 0,
                 right: 0xdeadbeef,
             }
         );
         assert_eq!(
-            u256::from_hex("acbfdbcfeacdfbcaefbcedfbcfeabcfc").unwrap(),
-            u256 {
+            U256::from_hex("acbfdbcfeacdfbcaefbcedfbcfeabcfc").unwrap(),
+            U256 {
                 left: 0,
                 right: 0xacbfdbcfeacdfbcaefbcedfbcfeabcfc,
             }
         );
         assert_eq!(
-            u256::from_hex("72db9472c987b92f7b7d89b9bc987298").unwrap(),
-            u256 {
+            U256::from_hex("72db9472c987b92f7b7d89b9bc987298").unwrap(),
+            U256 {
                 left: 0,
                 right: 0x72db9472c987b92f7b7d89b9bc987298,
             }
         );
         assert_eq!(
-            u256::from_hex("068766687698768769f876978f6876f9").unwrap(),
-            u256 {
+            U256::from_hex("068766687698768769f876978f6876f9").unwrap(),
+            U256 {
                 left: 0,
                 right: 0x068766687698768769f876978f6876f9,
             }
         );
         assert_eq!(
-            u256::from_hex("23974237846286472639874629864398").unwrap(),
-            u256 {
+            U256::from_hex("23974237846286472639874629864398").unwrap(),
+            U256 {
                 left: 0,
                 right: 0x23974237846286472639874629864398,
             }
@@ -232,8 +257,8 @@ mod tests {
 
     #[test]
     fn too_long_or_invalid_u256() {
-        let u256 = u256::from_hex("ufhuhweuhfoiuwhoiufehoiuwhfiuhweou");
-        let u256a = u256::from_hex(
+        let u256 = U256::from_hex("ufhuhweuhfoiuwhoiufehoiuwhfiuhweou");
+        let u256a = U256::from_hex(
             "ffffffffffffffffffffffffffffffff    }
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
         );
@@ -243,35 +268,35 @@ ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
 
     #[test]
     fn u128_from_hex_test() {
-        let u128 = u256::u128_from_hex("0");
+        let u128 = U256::u128_from_hex("0");
         assert_eq!(u128, 0);
-        let u128a = u256::u128_from_hex("ffffffffffffffffffffffffffffffff");
+        let u128a = U256::u128_from_hex("ffffffffffffffffffffffffffffffff");
         assert_eq!(u128a, 0xffffffffffffffffffffffffffffffff);
-        let u128a = u256::u128_from_hex("37437483790453987597983475098370");
+        let u128a = U256::u128_from_hex("37437483790453987597983475098370");
         assert_eq!(u128a, 0x37437483790453987597983475098370);
-        let u128a = u256::u128_from_hex("afafab9a7f97ab879");
+        let u128a = U256::u128_from_hex("afafab9a7f97ab879");
         assert_eq!(u128a, 0xafafab9a7f97ab879);
-        let u128a = u256::u128_from_hex("394793745730985709387459730975");
+        let u128a = U256::u128_from_hex("394793745730985709387459730975");
         assert_eq!(u128a, 0x394793745730985709387459730975);
     }
 
     #[test]
     #[should_panic]
     fn u128_from_hex_test_invalid_char() {
-        let _u128 = u256::u128_from_hex("zyxwvutsrqponmlk");
-        let _u128a = u256::u128_from_hex("giwehfiuhwoiuhe");
-        let _u128b = u256::u128_from_hex("oieuaoigauywgoi");
+        let _u128 = U256::u128_from_hex("zyxwvutsrqponmlk");
+        let _u128a = U256::u128_from_hex("giwehfiuhwoiuhe");
+        let _u128b = U256::u128_from_hex("oieuaoigauywgoi");
     }
 
     #[test]
     fn overflowing_add_u256() {
         assert_eq!(
-            u256::checked_add(
-                &u256 {
+            U256::checked_add(
+                &U256 {
                     left: 1,
                     right: u128::MAX,
                 },
-                &u256 {
+                &U256 {
                     left: u128::MAX,
                     right: 1,
                 },
@@ -280,26 +305,26 @@ ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
         );
 
         assert_eq!(
-            u256::checked_add(&u256::MAX, &u256 { left: 0, right: 1 }),
+            U256::checked_add(&U256::MAX, &U256 { left: 0, right: 1 }),
             None
         );
         assert_eq!(
-            u256::checked_add(
-                &u256 {
+            U256::checked_add(
+                &U256 {
                     left: u128::MAX,
                     right: 0,
                 },
-                &u256 { left: 1, right: 0 },
+                &U256 { left: 1, right: 0 },
             ),
             None
         );
         assert_eq!(
-            u256::checked_add(
-                &u256 {
+            U256::checked_add(
+                &U256 {
                     left: u128::MAX,
                     right: u128::MAX,
                 },
-                &u256 { left: 0, right: 1 },
+                &U256 { left: 0, right: 1 },
             ),
             None
         );
@@ -308,81 +333,81 @@ ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
     #[test]
     fn corner_add_u256() {
         assert_eq!(
-            u256::checked_add(
-                &u256 {
+            U256::checked_add(
+                &U256 {
                     left: u128::MAX,
                     right: u128::MAX,
                 },
-                &u256 {
+                &U256 {
                     left: 0x0,
                     right: 0x0
                 }
             )
             .unwrap(),
-            u256::MAX
+            U256::MAX
         );
 
         assert_eq!(
-            u256::checked_add(
-                &u256 {
+            U256::checked_add(
+                &U256 {
                     left: u128::MAX / 2,
                     right: u128::MAX / 2
                 },
-                &u256 {
+                &U256 {
                     left: u128::MAX / 2,
                     right: u128::MAX / 2
                 }
             )
             .unwrap(),
-            u256 {
+            U256 {
                 left: u128::MAX - 1,
                 right: u128::MAX - 1
             }
         );
 
         assert_eq!(
-            u256::checked_add(
-                &u256 {
+            U256::checked_add(
+                &U256 {
                     left: 999888777666555444333222111000,
                     right: 999888777666555444333222111000,
                 },
-                &u256 {
+                &U256 {
                     left: 000111222333444555666777888999,
                     right: 000111222333444555666777888999
                 }
             )
             .unwrap(),
-            u256 {
+            U256 {
                 left: 999999999999999999999999999999,
                 right: 999999999999999999999999999999
             }
         );
 
         assert_eq!(
-            u256::checked_add(&u256::MIN, &u256::MIN).unwrap(),
-            u256::MIN
+            U256::checked_add(&U256::ZERO, &U256::ZERO).unwrap(),
+            U256::ZERO
         )
     }
     #[test]
     fn add_u256() {
         assert_eq!(
-            u256::checked_add(
-                &u256::from_hex("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824")
+            U256::checked_add(
+                &U256::from_hex("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824")
                     .unwrap(),
-                &u256::from_hex("b49f425a7e1f9cff3856329ada223f2f9d368f15a00cf48df16ca95986137fe8")
+                &U256::from_hex("b49f425a7e1f9cff3856329ada223f2f9d368f15a00cf48df16ca95986137fe8")
                     .unwrap()
             ),
-            u256::from_hex("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824")
+            U256::from_hex("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824")
                 .unwrap()
-                + u256::from_hex(
+                + U256::from_hex(
                     "b49f425a7e1f9cff3856329ada223f2f9d368f15a00cf48df16ca95986137fe8"
                 )
                 .unwrap()
         );
         assert_eq!(
-            u256::checked_add(
-                &u256::MAX,
-                &u256 {
+            U256::checked_add(
+                &U256::MAX,
+                &U256 {
                     left: u128::MAX,
                     right: 0
                 }
@@ -390,24 +415,24 @@ ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
             None
         );
         assert_eq!(
-            u256::checked_add(
-                &u256::from_hex("5d5b09f6dcb2d53a5fffc60c4ac0d55fabdf556069d6631545f42aa6e3500f2e")
+            U256::checked_add(
+                &U256::from_hex("5d5b09f6dcb2d53a5fffc60c4ac0d55fabdf556069d6631545f42aa6e3500f2e")
                     .unwrap(),
-                &u256::from_hex("b3abe5d8c69b38733ad57ea75e83bcae42bbbbac75e3a5445862ed2f8a2cd677")
+                &U256::from_hex("b3abe5d8c69b38733ad57ea75e83bcae42bbbbac75e3a5445862ed2f8a2cd677")
                     .unwrap()
             ),
             None
         );
 
         assert_eq!(
-            u256::checked_add(
-                &u256::from_hex("457b907281fe171f7297496128e3b8ff71e13d07280d3e9e866c4612a3e8d681")
+            U256::checked_add(
+                &U256::from_hex("457b907281fe171f7297496128e3b8ff71e13d07280d3e9e866c4612a3e8d681")
                     .unwrap(),
-                &u256::from_hex("94257ce83fa7cb43d7df3871e8d61444fdb03e8e87776cfb4eea86f3a711623a")
+                &U256::from_hex("94257ce83fa7cb43d7df3871e8d61444fdb03e8e87776cfb4eea86f3a711623a")
                     .unwrap()
             )
             .unwrap(),
-            u256::from_hex("d9a10d5ac1a5e2634a7681d311b9cd446f917b95af84ab99d556cd064afa38bb")
+            U256::from_hex("d9a10d5ac1a5e2634a7681d311b9cd446f917b95af84ab99d556cd064afa38bb")
                 .unwrap()
         );
     }
@@ -415,30 +440,30 @@ ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
     #[test]
     fn corner_sub_u256() {
         assert_eq!(
-            u256::checked_sub(&u256::MAX, &u256::MAX).unwrap(),
-            u256::ZERO
+            U256::checked_sub(&U256::MAX, &U256::MAX).unwrap(),
+            U256::ZERO
         );
         assert_eq!(
-            u256::checked_sub(&u256::MIN, &u256::MIN).unwrap(),
-            u256::ZERO
+            U256::checked_sub(&U256::ZERO, &U256::ZERO).unwrap(),
+            U256::ZERO
         );
         assert_eq!(
-            u256::checked_sub(&u256::MAX, &u256::ZERO).unwrap(),
-            u256::MAX
+            U256::checked_sub(&U256::MAX, &U256::ZERO).unwrap(),
+            U256::MAX
         );
         assert_eq!(
-            u256::checked_sub(
-                &u256 {
+            U256::checked_sub(
+                &U256 {
                     left: u128::MAX,
                     right: 0
                 },
-                &u256 {
+                &U256 {
                     left: 0,
                     right: u128::MAX
                 }
             )
             .unwrap(),
-            u256 {
+            U256 {
                 left: u128::MAX - 1,
                 right: 1
             }
@@ -448,45 +473,45 @@ ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
     #[test]
     fn sub_u256() {
         assert_eq!(
-            u256::checked_sub(
-                &u256::from_hex("1b5759d94094368cfd443019e7ca5ec4074300e544e5ea993a979f5da627261e")
+            U256::checked_sub(
+                &U256::from_hex("1b5759d94094368cfd443019e7ca5ec4074300e544e5ea993a979f5da627261e")
                     .unwrap(),
-                &u256::from_hex("94ac89113da81bed1e29cac65f874895afad3c94f5832006f01f159f3fcfbb40")
+                &U256::from_hex("94ac89113da81bed1e29cac65f874895afad3c94f5832006f01f159f3fcfbb40")
                     .unwrap()
             ),
-            u256::from_hex("1b5759d94094368cfd443019e7ca5ec4074300e544e5ea993a979f5da627261e")
+            U256::from_hex("1b5759d94094368cfd443019e7ca5ec4074300e544e5ea993a979f5da627261e")
                 .unwrap()
-                - u256::from_hex(
+                - U256::from_hex(
                     "94ac89113da81bed1e29cac65f874895afad3c94f5832006f01f159f3fcfbb40"
                 )
                 .unwrap()
         );
 
         assert_eq!(
-            u256::checked_sub(
-                &u256::from_hex("1b5759d94094368cfd443019e7ca5ec4074300e544e5ea993a979f5da627261e")
+            U256::checked_sub(
+                &U256::from_hex("1b5759d94094368cfd443019e7ca5ec4074300e544e5ea993a979f5da627261e")
                     .unwrap(),
-                &u256::from_hex("94ac89113da81bed1e29cac65f874895afad3c94f5832006f01f159f3fcfbb40")
+                &U256::from_hex("94ac89113da81bed1e29cac65f874895afad3c94f5832006f01f159f3fcfbb40")
                     .unwrap()
             ),
             None
         );
 
         assert_eq!(
-            u256::checked_sub(
-                &u256::from_hex("dc1d5e489dbdf8a86d7fc04e9b29a491fca1cb21b5be6ecba0fdb1ed173b6b43")
+            U256::checked_sub(
+                &U256::from_hex("dc1d5e489dbdf8a86d7fc04e9b29a491fca1cb21b5be6ecba0fdb1ed173b6b43")
                     .unwrap(),
-                &u256::from_hex("9a467f30906dc1b6504683e67a63e117e621b7f941ec3662a0394071a9b9df2d")
+                &U256::from_hex("9a467f30906dc1b6504683e67a63e117e621b7f941ec3662a0394071a9b9df2d")
                     .unwrap()
             ),
-            u256::from_hex("41d6df180d5036f21d393c6820c5c37a1680132873d2386900c4717b6d818c16")
+            U256::from_hex("41d6df180d5036f21d393c6820c5c37a1680132873d2386900c4717b6d818c16")
         )
     }
 
     #[test]
     fn corner_unsigned_number_add_u256() {
         assert_eq!(
-            (u256 {
+            (U256 {
                 left: u128::MAX,
                 right: u128::MAX,
             } + 1u16),
@@ -494,8 +519,8 @@ ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
         );
 
         assert_eq!(
-            (u256::ZERO + u128::MAX).unwrap(),
-            u256 {
+            (U256::ZERO + u128::MAX).unwrap(),
+            U256 {
                 left: 0,
                 right: u128::MAX
             }
@@ -504,29 +529,237 @@ ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
     #[test]
     fn corner_unsigned_number_sub_u256() {
         assert_eq!(
-            (u256::MAX - 1u32).unwrap(),
-            u256 {
+            (U256::MAX - 1u32).unwrap(),
+            U256 {
                 left: u128::MAX,
                 right: u128::MAX - 1
             }
         );
         assert_eq!(
-            (u256::MAX - 10u64).unwrap(),
-            u256 {
+            (U256::MAX - 10u64).unwrap(),
+            U256 {
                 left: u128::MAX,
                 right: u128::MAX - 10
             }
         );
         assert_eq!(
-            (u256 {
+            (U256 {
                 left: u128::MAX,
                 right: 0
             } - u128::MAX)
                 .unwrap(),
-            u256 {
+            U256 {
                 left: u128::MAX - 1,
                 right: 1
             }
         )
+    }
+
+    #[test]
+    fn compare_u256() {
+        assert!(U256::ZERO == U256::ZERO);
+        assert!(
+            U256::ZERO
+                < U256 {
+                    left: 0,
+                    right: u128::MAX
+                }
+        );
+
+        assert!(
+            U256::ZERO
+                < U256 {
+                    left: u128::MAX,
+                    right: 0
+                }
+        );
+        assert!(U256::ZERO < U256::MAX);
+        assert!(
+            U256 {
+                left: 0,
+                right: u128::MAX
+            } > U256::ZERO
+        );
+
+        assert!(
+            U256 {
+                left: 0,
+                right: u128::MAX
+            } == U256 {
+                left: 0,
+                right: u128::MAX
+            }
+        );
+
+        assert!(
+            U256 {
+                left: 0,
+                right: u128::MAX
+            } < U256 {
+                left: u128::MAX,
+                right: 0
+            }
+        );
+
+        assert!(
+            U256 {
+                left: 0,
+                right: u128::MAX
+            } < U256::MAX
+        );
+
+        assert!(
+            U256 {
+                left: u128::MAX,
+                right: 0
+            } > U256::ZERO
+        );
+
+        assert!(
+            U256 {
+                left: u128::MAX,
+                right: 0
+            } > U256 {
+                left: 0,
+                right: u128::MAX
+            }
+        );
+
+        assert!(
+            U256 {
+                left: u128::MAX,
+                right: 0
+            } == U256 {
+                left: u128::MAX,
+                right: 0
+            }
+        );
+
+        assert!(
+            U256 {
+                left: u128::MAX,
+                right: 0
+            } < U256::MAX
+        );
+
+        assert!(U256::MAX > U256::ZERO);
+        assert!(
+            U256::MAX
+                > U256 {
+                    left: 0,
+                    right: u128::MAX
+                }
+        );
+
+        assert!(
+            U256::MAX
+                > U256 {
+                    left: u128::MAX,
+                    right: 0
+                }
+        );
+
+        assert!(U256::MAX == U256::MAX);
+    }
+
+    #[test]
+    fn is_larger_u256() {
+        assert!(!U256::ZERO.is_larger(U256::ZERO));
+
+        assert!(!U256::ZERO.is_larger(U256 {
+            left: 0,
+            right: u128::MAX
+        }));
+
+        assert!(!U256::ZERO.is_larger(U256 {
+            left: u128::MAX,
+            right: 0
+        }));
+
+        assert!(!U256::ZERO.is_larger(U256::MAX));
+        assert!(
+            U256 {
+                left: 0,
+                right: u128::MAX
+            }
+            .is_larger(U256::ZERO)
+        );
+
+        assert!(
+            !U256 {
+                left: 0,
+                right: u128::MAX
+            }
+            .is_larger(U256 {
+                left: 0,
+                right: u128::MAX
+            })
+        );
+        assert!(
+            !U256 {
+                left: 0,
+                right: u128::MAX
+            }
+            .is_larger(U256 {
+                left: u128::MAX,
+                right: 0
+            })
+        );
+
+        assert!(
+            !U256 {
+                left: 0,
+                right: u128::MAX
+            }
+            .is_larger(U256::MAX)
+        );
+        assert!(
+            U256 {
+                left: u128::MAX,
+                right: 0
+            }
+            .is_larger(U256::ZERO)
+        );
+
+        assert!(
+            U256 {
+                left: u128::MAX,
+                right: 0
+            }
+            .is_larger(U256 {
+                left: 0,
+                right: u128::MAX
+            })
+        );
+        assert!(
+            !U256 {
+                left: u128::MAX,
+                right: 0
+            }
+            .is_larger(U256 {
+                left: u128::MAX,
+                right: 0
+            })
+        );
+        assert!(
+            !U256 {
+                left: u128::MAX,
+                right: 0
+            }
+            .is_larger(U256::MAX)
+        );
+
+        assert!(U256::MAX.is_larger(U256::ZERO));
+        assert!(U256::MAX.is_larger(U256 {
+            left: 0,
+            right: u128::MAX
+        }));
+
+        assert!(U256::MAX.is_larger(U256 {
+            left: u128::MAX,
+            right: 0
+        }));
+
+        assert!(!U256::MAX.is_larger(U256::MAX));
     }
 }
