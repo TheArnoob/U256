@@ -1,3 +1,5 @@
+use crate::u256::traits::IntoU256;
+
 mod tests;
 mod traits;
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -40,24 +42,23 @@ impl U256 {
             })
         }
     }
+    pub fn u128_mul_u256(x: u128, y: u128) -> U256 {
+        let (x1, x0) = split_u128(x);
+        let (y1, y0) = split_u128(y);
+        let x0y1 = (x0 as u128) * (y1 as u128);
+        let x1y0 = (y0 as u128) * (x1 as u128);
 
-    // pub fn u128_mul_u256(x: u128, y: u128) -> U256 {
-    //     let (x0, x1) = split_u128(x);
-    //     let (y0, y1) = split_u128(y);
-    //     let x0y1 = (x0 as u128) * (y1 as u128);
-    //     let x1y0 = (y0 as u128) * (x1 as u128);
-    //     let z0 = (x0 as u128) * (y0 as u128);
-    //     let z1 = x0y1.overflowing_add(x1y0);
-    //     let z2 = (x1 as u128) * (y1 as u128);
-    //     let (z1_left, z1_right) = split_u128(z1.0);
-    //     let right = z0.overflowing_add((z1_right as u128) << 64);
-    //     let left = z2 + (z1_left as u128);
-    //     let left_carry = if right.1 { 1 } else { 0 };
-    //     return U256 {
-    //         left: 0,
-    //         right: z0,
-    //     } + U256{ left:0, right: z1};
-    // }
+        let z0 = (x0 as u128) * (y0 as u128);
+        let z1 = (x1y0.into_u256() + x0y1.into_u256()).expect("Cannot overflow!");
+        let z2 = (x1 as u128) * (y1 as u128);
+
+        let z1_shifted = z1 << 64;
+
+        let sum1 = (U256 { left: z2, right: 0 } + z1_shifted).unwrap();
+        let sum2 = (sum1 + U256 { left: 0, right: z0 }).unwrap();
+
+        return sum2;
+    }
 
     pub fn shl(self, shift: u8) -> U256 {
         if shift == 0 {
@@ -74,7 +75,6 @@ impl U256 {
             right: self.right << shift,
         }
     }
-
     pub fn shr(self, shift: u8) -> U256 {
         if shift == 0 {
             self
@@ -92,11 +92,9 @@ impl U256 {
             }
         }
     }
-
     pub fn new(left: u128, right: u128) -> U256 {
         U256 { left, right }
     }
-
     pub fn from_hex(h: &str) -> Option<Self> {
         if h.len() > 64 {
             return None;
@@ -122,9 +120,9 @@ impl U256 {
             return Some(U256 { right, left });
         };
     }
-
     pub fn checked_sub(&self, rhs: &Self) -> Option<U256> {
         let sub_left = self.left.overflowing_sub(rhs.left);
+
         let sub_right = self.right.overflowing_sub(rhs.right);
         if sub_left.1 {
             return None;
@@ -144,7 +142,6 @@ impl U256 {
             });
         }
     }
-
     fn is_larger(self, other: U256) -> bool {
         if self.left > other.left {
             true
@@ -155,21 +152,17 @@ impl U256 {
         }
     }
 }
-
 fn split_u128(u128: u128) -> (u64, u64) {
     ((u128 >> 64) as u64, u128 as u64)
 }
-
 fn u128_from_hex(s: &str) -> u128 {
     if s.len() > 32 {
         panic!("Length must be less than 32!")
     }
     let mut result = 0u128;
 
-    // TODO: fix and clean.
     for i in s.chars() {
         result *= 16;
-
         if i == '0' {
             result = result
         } else if i == '1' {
@@ -208,7 +201,6 @@ fn u128_from_hex(s: &str) -> u128 {
     }
     result
 }
-
 impl<T: traits::IntoU256> std::ops::Add<T> for U256 {
     type Output = Option<U256>;
 

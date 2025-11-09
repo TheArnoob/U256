@@ -881,11 +881,79 @@ ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
         }
     }
 
-    // fn u128_mul_u256_test() {
-    //     assert_eq!(
-    //         U256::u128_mul_u256(u128::MAX, u128::MAX),
-    //        U256::from_hex("fffffffffffffffffffffffffffffffe00000000000000000000000000000001")
-    //             .unwrap()
-    //    )
-    //}
+    #[test]
+    fn u128_mul_u256_test() {
+        assert_eq!(
+            U256::u128_mul_u256(u128::MAX, u128::MAX),
+            U256 {
+                left: u128::MAX - 1,
+                right: 1
+            }
+        );
+
+        assert_eq!(U256::u128_mul_u256(0, 0), U256::MIN);
+        assert_eq!(
+            U256::u128_mul_u256(1 as u128, 1 as u128),
+            U256::from_hex("1").unwrap()
+        );
+        assert_eq!(
+            U256::u128_mul_u256(u128::MAX, u128::MAX - 1),
+            U256::from_hex("fffffffffffffffffffffffffffffffd00000000000000000000000000000002")
+                .unwrap()
+        );
+        assert_eq!(
+            U256::u128_mul_u256(u128::MAX - 1, u128::MAX),
+            U256::from_hex("fffffffffffffffffffffffffffffffd00000000000000000000000000000002")
+                .unwrap()
+        );
+        assert_eq!(
+            U256::u128_mul_u256(u128::MAX - 1, u128::MAX - 1),
+            U256::from_hex("fffffffffffffffffffffffffffffffc00000000000000000000000000000004")
+                .unwrap()
+        );
+        assert_eq!(
+            U256::from_hex("45852e6b3d239a93036fad4d0978e580c29a42fee11073d47564be77098aeb38")
+                .unwrap(),
+            U256::u128_mul_u256(
+                u128_from_hex("5f6fc8579729dd24b1b5bb464ebe8cd4"),
+                u128_from_hex("ba7b4b8257e4770a801ff521f8182b56")
+            )
+        );
+        assert_eq!(
+            U256::u128_mul_u256(
+                u128_from_hex("e3b0c44298fc1c149afbf4c8996fb924"),
+                u128_from_hex("27ae41e4649b934ca495991b7852b855")
+            ),
+            U256::from_hex("234aeaa68f51837e00ebe04425fb29c9b02e88ef6d5619dcc42904416cb258f4")
+                .unwrap()
+        );
+        assert_eq!(
+            U256::u128_mul_u256(
+                u128_from_hex("41732509bfb0d0397ec7aa35e20d7aa4"),
+                u128_from_hex("13d280ae05e31d12a754a844a303662b")
+            ),
+            U256::from_hex("5115d1a2b82bb399e52fd1a851632dff7f9f5e6c6343d8144cb7ded330cf18c")
+                .unwrap()
+        )
+    }
+
+    #[test]
+    fn new() {
+        assert_eq!(U256::MAX, U256::new(u128::MAX, u128::MAX));
+        assert_eq!(U256::MIN, U256::new(u128::MIN, u128::MIN));
+        assert_eq!(
+            U256 {
+                left: u128::MAX,
+                right: 0
+            },
+            U256::new(u128::MAX, 0)
+        );
+        assert_eq!(
+            U256 {
+                left: 0,
+                right: u128::MAX
+            },
+            U256::new(0, u128::MAX)
+        );
+    }
 }
