@@ -986,13 +986,10 @@ mod tests {
             U256::from_hex("ffffffffffffffffffffffffffffffff00000000000000000000000000000000")
         );
         assert_eq!(
-            1u128.into_u256().checked_mul(0u128.into_u256()).unwrap(),
+            1u128.into_u256().checked_mul(U256::ZERO).unwrap(),
             U256::ZERO
         );
-        assert_eq!(
-            0u128.into_u256().checked_mul(0u128.into_u256()).unwrap(),
-            U256::ZERO
-        );
+        assert_eq!(U256::ZERO.checked_mul(U256::ZERO).unwrap(), U256::ZERO);
         assert_eq!(
             1u128.into_u256().checked_mul(1u128.into_u256()).unwrap(),
             U256::from_hex("1").unwrap()
@@ -1020,6 +1017,21 @@ mod tests {
             })
             .unwrap(),
             U256::from(u128::MAX - 1, 1)
+        );
+        assert_eq!(
+            U256 {
+                left: 0,
+                right: u128::MAX
+            }
+            .checked_mul(U256 {
+                left: 0,
+                right: u128::MAX
+            })
+            .unwrap(),
+            u128::MAX
+                .into_u256()
+                .checked_mul(u128::MAX.into_u256())
+                .unwrap()
         );
 
         assert_eq!(

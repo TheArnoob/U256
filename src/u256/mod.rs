@@ -281,3 +281,11 @@ impl std::ops::Shr<u8> for U256 {
         self.shr(rhs)
     }
 }
+
+impl std::ops::Mul for U256 {
+    type Output = Option<U256>;
+
+    fn mul(self, other: U256) -> Self::Output {
+        self.checked_mul(other)
+    }
+}
