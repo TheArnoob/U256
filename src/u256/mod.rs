@@ -21,9 +21,9 @@ impl U256 {
     ///The smallest value that can be represented by this integer type
     pub const MIN: U256 = U256 { left: 0, right: 0 };
 
-    pub fn checked_add(lhs: &Self, rhs: &Self) -> Option<U256> {
-        let added_right = lhs.right.overflowing_add(rhs.right);
-        let added_left = lhs.left.overflowing_add(rhs.left);
+    pub fn checked_add(&self, other: &Self) -> Option<U256> {
+        let added_right = self.right.overflowing_add(other.right);
+        let added_left = self.left.overflowing_add(other.left);
         if added_left.1 {
             return None;
         } else if added_right.1 {
@@ -41,23 +41,6 @@ impl U256 {
                 right: added_right.0,
             })
         }
-    }
-    pub fn u128_mul_u256(x: u128, y: u128) -> U256 {
-        let (x1, x0) = split_u128(x);
-        let (y1, y0) = split_u128(y);
-        let x0y1 = (x0 as u128) * (y1 as u128);
-        let x1y0 = (y0 as u128) * (x1 as u128);
-
-        let z0 = (x0 as u128) * (y0 as u128);
-        let z1 = (x1y0.into_u256() + x0y1.into_u256()).expect("Cannot overflow!");
-        let z2 = (x1 as u128) * (y1 as u128);
-
-        let z1_shifted = z1 << 64;
-
-        let sum1 = (U256 { left: z2, right: 0 } + z1_shifted).unwrap();
-        let sum2 = (sum1 + U256 { left: 0, right: z0 }).unwrap();
-
-        return sum2;
     }
 
     pub fn shl(self, shift: u8) -> U256 {
@@ -92,7 +75,7 @@ impl U256 {
             }
         }
     }
-    pub fn new(left: u128, right: u128) -> U256 {
+    pub fn from(left: u128, right: u128) -> U256 {
         U256 { left, right }
     }
     pub fn from_hex(h: &str) -> Option<Self> {
@@ -120,10 +103,10 @@ impl U256 {
             return Some(U256 { right, left });
         };
     }
-    pub fn checked_sub(&self, rhs: &Self) -> Option<U256> {
-        let sub_left = self.left.overflowing_sub(rhs.left);
+    pub fn checked_sub(&self, other: &Self) -> Option<U256> {
+        let sub_left = self.left.overflowing_sub(other.left);
 
-        let sub_right = self.right.overflowing_sub(rhs.right);
+        let sub_right = self.right.overflowing_sub(other.right);
         if sub_left.1 {
             return None;
         } else if sub_right.1 {
@@ -142,6 +125,7 @@ impl U256 {
             });
         }
     }
+
     fn is_larger(self, other: U256) -> bool {
         if self.left > other.left {
             true
@@ -151,10 +135,61 @@ impl U256 {
             false
         }
     }
+    fn u128_mul_u256(x: u128, y: u128) -> U256 {
+        let (x1, x0) = split_u128(x);
+        let (y1, y0) = split_u128(y);
+        let x0y1 = (x0 as u128) * (y1 as u128);
+        let x1y0 = (y0 as u128) * (x1 as u128);
+
+        let z0 = (x0 as u128) * (y0 as u128);
+        let z1 = (x1y0.into_u256() + x0y1.into_u256()).expect("Cannot overflow!");
+        let z2 = (x1 as u128) * (y1 as u128);
+
+        let z1_shifted = z1 << 64;
+
+        let sum1 = (U256 { left: z2, right: 0 } + z1_shifted).unwrap();
+        let sum2 = (sum1 + U256 { left: 0, right: z0 }).unwrap();
+        return sum2;
+    }
+
+    pub fn checked_mul(self, other: U256) -> Option<U256> {
+        let x0 = self.right;
+        let x1 = self.left;
+        let y0 = other.right;
+        let y1 = other.left;
+        let x0y1 = U256::u128_mul_u256(x0, y1);
+        let x1y0 = U256::u128_mul_u256(y0, x1);
+        let z0 = U256::u128_mul_u256(x0, y0);
+        let z1 = (x0y1).checked_add(&(x1y0))?;
+        if z1.left != 0 {
+            return None;
+        }
+        let z1 = z1 << 128;
+        let z2 = U256::u128_mul_u256(x1, y1);
+        if z2 != U256::ZERO {
+            return None;
+        }
+
+        let sum = z1 + z0;
+        println!("x0: {:x?}", x0);
+        println!("x1: {:x?}", x1);
+        println!("y0: {:x?}", y0);
+        println!("y1: {:x?}", y1);
+        println!("x0y1: {:x?}", x0y1);
+        println!("x1y0: {:x?}", x1y0);
+        println!("z0: {:x?}", z0);
+        println!("z1: {:x?}", z1);
+        println!("z2: {:x?}", z2);
+        println!("sum: {:x?}\n", sum);
+
+        return sum;
+    }
 }
+
 fn split_u128(u128: u128) -> (u64, u64) {
     ((u128 >> 64) as u64, u128 as u64)
 }
+
 fn u128_from_hex(s: &str) -> u128 {
     if s.len() > 32 {
         panic!("Length must be less than 32!")
@@ -236,15 +271,12 @@ impl PartialOrd for U256 {
 
 impl std::ops::Shl<u8> for U256 {
     type Output = U256;
-
     fn shl(self, rhs: u8) -> Self::Output {
         self.shl(rhs)
     }
 }
-
 impl std::ops::Shr<u8> for U256 {
     type Output = U256;
-
     fn shr(self, rhs: u8) -> Self::Output {
         self.shr(rhs)
     }
